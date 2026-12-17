@@ -1,10 +1,13 @@
 package com.campus.lostfound.common;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -29,6 +32,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public Result<Void> handleOther(Exception e) {
-        return Result.fail(500, "服务器内部错误: " + e.getMessage());
+        Throwable root = NestedExceptionUtils.getMostSpecificCause(e);
+        log.error("Unhandled exception: {}", root.getMessage(), e);
+        return Result.fail(500, "服务器内部错误: " + root.getMessage());
     }
 }
