@@ -117,7 +117,8 @@ async function handleToggleUser(u) {
 
 async function exportExcel() {
   const token = localStorage.getItem('campus_token')
-  const res = await fetch('/api/stats/export', {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+  const res = await fetch(`${apiBase}/stats/export`, {
     headers: { Authorization: `Bearer ${token}` }
   })
   if (!res.ok) {
