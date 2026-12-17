@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拾光 · 校园失物招领平台交互原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f7f6f2;
+      --card: #ffffff;
+      --border: #e6e3da;
+      --foreground: #18181b;
+      --muted-foreground: #6b6b76;
+      --primary: #4f46e5;
+      --primary-foreground: #ffffff;
+      --secondary: #efede6;
+      --secondary-foreground: #27272a;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #4f46e5;
+      --chart-2: #ea580c;
+      --chart-3: #059669;
+      --chart-4: #0284c7;
+      --chart-5: #9333ea;
+    }
+    html.dark {
+      --background: #0f1115;
+      --card: #161920;
+      --border: #262b36;
+      --foreground: #f4f4f5;
+      --muted-foreground: #9ca3af;
+      --primary: #6366f1;
+      --primary-foreground: #ffffff;
+      --secondary: #222733;
+      --secondary-foreground: #e4e4e7;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-1: #818cf8;
+      --chart-2: #fb923c;
+      --chart-3: #34d399;
+      --chart-4: #38bdf8;
+      --chart-5: #c084fc;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop {
+      background: rgba(15, 17, 21, 0.45);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    dialog {
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      border-radius: 1.25rem;
+      max-width: min(92vw, 640px);
+      width: 100%;
+      max-height: 88vh;
+      box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.28);
+    }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+      animation: dialogIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes dialogIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .field-error { display: none; color: var(--error); font-size: 0.75rem; margin-top: 0.25rem; }
+    :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) { border-color: var(--error) !important; }
+    :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) + .field-error { display: block; }
+    :is(input, select, textarea):is(:user-valid, .user-valid-fallback):not(:placeholder-shown) { border-color: var(--success); }
+    .card-hover { transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease; }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+      box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.12);
+    }
+    @keyframes pulseRing { 0% { transform: scale(1); opacity: 0.65; } 100% { transform: scale(1.9); opacity: 0; } }
+    .map-pulse { transform-box: fill-box; transform-origin: center; animation: pulseRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+    .building-node { cursor: pointer; transition: filter 0.18s ease; }
+    .building-node:hover { filter: brightness(1.06); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <button type="button" onclick="switchView('plaza')" class="flex items-center gap-2.5 text-left shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path><path d="M11 8v6"></path><path d="M8 11h6"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="font-bold text-base leading-tight tracking-tight flex items-center gap-1.5">
+            拾光 <span class="text-xs font-medium px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)]">校园失物招领</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">Spring Boot 3 + Vue 3 交互原型</div>
+        </div>
+      </button>
+
+      <nav aria-label="主导航" class="hidden md:flex items-center gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--border)]">
+        <button type="button" data-nav="plaza" onclick="switchView('plaza')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors">失物广场</button>
+        <button type="button" data-nav="map" onclick="switchView('map')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"><span>校园地图</span><span class="w-1.5 h-1.5 rounded-full bg-[var(--success)]"></span></button>
+        <button type="button" data-nav="match" onclick="switchView('match')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"><span>智能匹配</span><span id="nav-match-badge" class="text-xs px-1.5 py-0.2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">3</span></button>
+        <button type="button" data-nav="center" onclick="switchView('center')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors">个人 / 管理台</button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="toggleTheme()" aria-label="切换深浅色主题" class="p-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors text-xs font-medium">
+          🌓
+        </button>
+        <button type="button" onclick="openNotifyDialog()" aria-label="打开消息通知" class="relative p-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+          </svg>
+          <span id="unread-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--error)]"></span>
+        </button>
+        <button type="button" onclick="openPublishDialog()" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          <span>发布信息</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="md:hidden border-t border-[var(--border)] px-3 py-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <button type="button" data-nav="plaza" onclick="switchView('plaza')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">失物广场</button>
+      <button type="button" data-nav="map" onclick="switchView('map')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">校园地图</button>
+      <button type="button" data-nav="match" onclick="switchView('match')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">智能匹配 (3)</button>
+      <button type="button" data-nav="center" onclick="switchView('center')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">个人 / 管理台</button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- PLAZA -->
+    <section id="view-plaza" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <div class="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              <span class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+              <span>今日校园实时运转 · 已有 14 件物品物归原主</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">让每一份遗落，都有回家的光。</h1>
+            <p class="text-sm text-[var(--muted-foreground)] max-w-xl">支持按教学楼/食堂地图定位、防冒领特征问答核验、AI 关键词自动撮合匹配。点击下方卡片体验完整认领与评论流程。</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+              <input id="search-input" type="search" oninput="renderPlaza()" placeholder="搜索物品名称、地点、特征，例如：AirPods、校园卡、图书馆..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+            </div>
+            <button type="button" onclick="switchView('map')" class="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-sm font-medium transition-colors whitespace-nowrap flex items-center justify-center gap-1.5">地图找物</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between">
+            <span class="text-xs text-[var(--muted-foreground)]">累计找回率</span>
+            <div><div class="text-2xl font-bold tabular-nums text-[var(--success)]">89.4%</div><div class="text-xs text-[var(--muted-foreground)] mt-0.5">较上月 +4.2%</div></div>
+          </div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between">
+            <span class="text-xs text-[var(--muted-foreground)]">平均认领耗时</span>
+            <div><div class="text-2xl font-bold tabular-nums">3.6h</div><div class="text-xs text-[var(--muted-foreground)] mt-0.5">校园卡最快 18 分钟</div></div>
+          </div>
+          <button type="button" onclick="switchView('match')" class="col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 text-left hover:border-[var(--primary)] transition-colors flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold text-[var(--primary)]">✦ 智能撮合发现 3 组高匹配线索</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-1">含 AirPods Pro 2（94% 相似）与一卡通</div>
+            </div>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] shrink-0">去查看 →</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start overflow-x-auto max-w-full">
+          <button type="button" data-type="all" onclick="setTypeFilter('all')" class="type-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">全部</button>
+          <button type="button" data-type="found" onclick="setTypeFilter('found')" class="type-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">失物招领</button>
+          <button type="button" data-type="lost" onclick="setTypeFilter('lost')" class="type-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">寻物启事</button>
+          <button type="button" data-type="resolved" onclick="setTypeFilter('resolved')" class="type-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">已找回</button>
+        </div>
+        <div id="category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <div id="plaza-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- MAP -->
+    <section id="view-map" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight">校园失物热力地图</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">点击地图上的校园建筑，实时查看该区域的失物与招领动态</p>
+        </div>
+        <button type="button" onclick="selectMapZone('all')" class="self-start sm:self-auto text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">重置查看全校</button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>东区主校区平面示意图</span>
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span>高发区</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--primary)] inline-block"></span>一般区域</span>
+            </div>
+          </div>
+          <div class="w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--background)] p-2">
+            <svg viewBox="0 0 640 400" class="w-full h-auto min-w-[460px]" role="img" aria-label="交互式校园地图">
+              <path d="M 40 205 L 600 205" stroke="var(--border)" stroke-width="14" stroke-linecap="round" />
+              <path d="M 310 30 L 310 375" stroke="var(--border)" stroke-width="12" stroke-linecap="round" />
+              <ellipse cx="485" cy="315" rx="68" ry="38" fill="var(--chart-1)" opacity="0.14" stroke="var(--chart-1)" stroke-width="1.5" stroke-dasharray="4 4" />
+              <text x="485" y="319" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">镜月湖</text>
+
+              <g class="building-node" data-zone="图书馆" onclick="selectMapZone('图书馆')">
+                <rect x="225" y="60" width="170" height="92" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="2" />
+                <text x="310" y="102" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">中心图书馆</text>
+                <text x="310" y="122" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">1F大厅 · 3F自习区</text>
+                <circle cx="385" cy="70" r="14" fill="var(--warning)" opacity="0.28" class="map-pulse" />
+                <circle cx="385" cy="70" r="12" fill="var(--warning)" />
+                <text id="map-count-图书馆" x="385" y="74" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2</text>
+              </g>
+              <g class="building-node" data-zone="第一教学楼" onclick="selectMapZone('第一教学楼')">
+                <rect x="52" y="72" width="136" height="86" rx="14" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="120" y="112" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">第一教学楼</text>
+                <text x="120" y="132" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">阶梯教室 A/B</text>
+                <circle cx="178" cy="82" r="12" fill="var(--primary)" />
+                <text id="map-count-第一教学楼" x="178" y="86" text-anchor="middle" fill="var(--primary-foreground)" font-size="12" font-weight="700">2</text>
+              </g>
+              <g class="building-node" data-zone="梅园食堂" onclick="selectMapZone('梅园食堂')">
+                <rect x="442" y="74" width="142" height="84" rx="14" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="513" y="112" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">梅园食堂</text>
+                <text x="513" y="132" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">一二层就餐区</text>
+                <circle cx="574" cy="84" r="14" fill="var(--warning)" opacity="0.28" class="map-pulse" />
+                <circle cx="574" cy="84" r="12" fill="var(--warning)" />
+                <text id="map-count-梅园食堂" x="574" y="88" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2</text>
+              </g>
+              <g class="building-node" data-zone="体育馆" onclick="selectMapZone('体育馆')">
+                <rect x="56" y="254" width="136" height="90" rx="14" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="124" y="295" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">风雨体育馆</text>
+                <text x="124" y="315" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">篮球场 · 羽毛球馆</text>
+                <circle cx="182" cy="264" r="12" fill="var(--primary)" />
+                <text id="map-count-体育馆" x="182" y="268" text-anchor="middle" fill="var(--primary-foreground)" font-size="12" font-weight="700">1</text>
+              </g>
+              <g class="building-node" data-zone="东区宿舍" onclick="selectMapZone('东区宿舍')">
+                <rect x="230" y="254" width="142" height="90" rx="14" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="301" y="295" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">东区宿舍 &amp; 驿站</text>
+                <text x="301" y="315" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">快递站 · 车棚</text>
+                <circle cx="362" cy="264" r="12" fill="var(--primary)" />
+                <text id="map-count-东区宿舍" x="362" y="268" text-anchor="middle" fill="var(--primary-foreground)" font-size="12" font-weight="700">1</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <h3 id="map-zone-title" class="font-bold text-base">全校区域动态</h3>
+              <p id="map-zone-sub" class="text-xs text-[var(--muted-foreground)]">点击左侧任意建筑聚焦查看</p>
+            </div>
+            <span id="map-zone-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">0 条</span>
+          </div>
+          <div id="map-zone-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SMART MATCH -->
+    <section id="view-match" class="hidden space-y-5">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-[var(--primary)]">Spring Boot 后端定时撮合引擎 · 算法演示</div>
+          <h2 class="text-xl font-bold tracking-tight">智能寻物-招领匹配中心</h2>
+          <p class="text-sm text-[var(--muted-foreground)]">综合「物品分类 + 建筑距离权重 + 时间窗口 + 标题关键词分词」自动计算相似度并主动推送。</p>
+        </div>
+        <button type="button" onclick="showToast('已重新运行匹配计算，当前为最新结果')" class="px-4 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">重新扫描匹配</button>
+      </div>
+      <div id="match-list" class="space-y-4"></div>
+    </section>
+
+    <!-- CENTER -->
+    <section id="view-center" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-base">林</div>
+          <div>
+            <div class="font-bold text-sm flex items-center gap-2">
+              林知夏 · 软件工程 2023级
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)]">已实名认证</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">校园信用分 <strong class="text-[var(--foreground)]">98</strong> · 拾金不昧勋章 Lv.3</div>
+          </div>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-[var(--background)] border border-[var(--border)] self-start sm:self-auto">
+          <button type="button" id="role-student-btn" onclick="setConsoleRole('student')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors">学生个人中心</button>
+          <button type="button" id="role-admin-btn" onclick="setConsoleRole('admin')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors">管理员审核台</button>
+        </div>
+      </div>
+
+      <div id="panel-student" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base">我发布的帖子</h3>
+            <button type="button" onclick="openPublishDialog()" class="text-xs font-semibold text-[var(--primary)] hover:underline">+ 新增发布</button>
+          </div>
+          <div id="my-posts-list" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+          <h3 class="font-bold text-base">我的认领与核验进度</h3>
+          <div id="my-claims-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div id="panel-admin" class="hidden space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"><div class="text-xs text-[var(--muted-foreground)]">待审核发布</div><div id="admin-pending-count" class="text-2xl font-bold mt-1 text-[var(--warning)] tabular-nums">2</div></div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"><div class="text-xs text-[var(--muted-foreground)]">本周新增帖子</div><div class="text-2xl font-bold mt-1 tabular-nums">68</div></div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"><div class="text-xs text-[var(--muted-foreground)]">本月成功归还</div><div class="text-2xl font-bold mt-1 text-[var(--success)] tabular-nums">214</div></div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"><div class="text-xs text-[var(--muted-foreground)]">高频遗失区 TOP1</div><div class="text-lg font-bold mt-1.5">中心图书馆</div></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-3">
+            <div class="flex items-center justify-between"><h3 class="font-bold text-base">高价值 / 敏感证件审核队列</h3><span class="text-xs text-[var(--muted-foreground)]">自动脱敏身份证/校园卡号</span></div>
+            <div id="admin-audit-list" class="space-y-3"></div>
+          </div>
+          <div class="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+            <h3 class="font-bold text-base">高频丢失地点分布</h3>
+            <div class="space-y-3 text-xs">
+              <div><div class="flex justify-between mb-1"><span>中心图书馆</span><span class="font-mono">34%</span></div><div class="h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--chart-1)]" style="width: 34%"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span>梅园食堂</span><span class="font-mono">26%</span></div><div class="h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--chart-2)]" style="width: 26%"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span>第一教学楼</span><span class="font-mono">21%</span></div><div class="h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--chart-3)]" style="width: 21%"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span>风雨体育馆</span><span class="font-mono">12%</span></div><div class="h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--chart-4)]" style="width: 12%"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span>东区宿舍 &amp; 驿站</span><span class="font-mono">7%</span></div><div class="h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--chart-5)]" style="width: 7%"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DIALOGS -->
+  <dialog id="detail-dialog" closedby="any" aria-labelledby="detail-title">
+    <div class="p-5 border-b border-[var(--border)] flex items-start justify-between gap-4 shrink-0">
+      <div><div id="detail-badges" class="flex flex-wrap items-center gap-1.5 mb-1.5"></div><h1 id="detail-title" class="text-lg font-bold leading-snug"></h1></div>
+      <form method="dialog"><button type="submit" aria-label="关闭详情" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">✕</button></form>
+    </div>
+    <div id="detail-body" class="p-5 overflow-y-auto space-y-5"></div>
+  </dialog>
+
+  <dialog id="publish-dialog" closedby="any" aria-labelledby="publish-title">
+    <div class="p-5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+      <div><h1 id="publish-title" class="text-lg font-bold">发布失物 / 招领信息</h1><p class="text-xs text-[var(--muted-foreground)] mt-0.5">发布后将自动触发校园智能匹配引擎</p></div>
+      <form method="dialog"><button type="submit" aria-label="关闭发布弹窗" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">✕</button></form>
+    </div>
+    <form id="publish-form" onsubmit="handlePublishSubmit(event)" class="p-5 overflow-y-auto space-y-4">
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="cursor-pointer"><input type="radio" name="postType" value="found" checked onchange="toggleVerifyFields()" class="peer sr-only" /><div class="p-3 rounded-xl border border-[var(--border)] peer-checked:border-[var(--success)] peer-checked:bg-[var(--success)]/10 text-center"><div class="font-semibold text-sm">我捡到了东西</div><div class="text-xs text-[var(--muted-foreground)]">发布失物招领</div></div></label>
+        <label class="cursor-pointer"><input type="radio" name="postType" value="lost" onchange="toggleVerifyFields()" class="peer sr-only" /><div class="p-3 rounded-xl border border-[var(--border)] peer-checked:border-[var(--warning)] peer-checked:bg-[var(--warning)]/10 text-center"><div class="font-semibold text-sm">我丢失了东西</div><div class="text-xs text-[var(--muted-foreground)]">发布寻物启事</div></div></label>
+      </div>
+      <div>
+        <label for="pub-title" class="block text-xs font-semibold mb-1">物品标题 *</label>
+        <input id="pub-title" name="title" type="text" required minlength="4" placeholder="例如：银色索尼降噪耳机 XM5（图书馆三楼）" class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+        <div class="field-error">请输入至少 4 个字的物品标题。</div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label for="pub-cat" class="block text-xs font-semibold mb-1">物品分类 *</label><select id="pub-cat" name="category" required class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><option value="电子数码">电子数码</option><option value="校园卡/证件">校园卡/证件</option><option value="雨伞/水杯">雨伞/水杯</option><option value="钥匙/饰品">钥匙/饰品</option><option value="书包/文具">书包/文具</option></select></div>
+        <div><label for="pub-zone" class="block text-xs font-semibold mb-1">校园区域 *</label><select id="pub-zone" name="zone" required class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><option value="图书馆">中心图书馆</option><option value="第一教学楼">第一教学楼</option><option value="梅园食堂">梅园食堂</option><option value="体育馆">风雨体育馆</option><option value="东区宿舍">东区宿舍 &amp; 驿站</option></select></div>
+      </div>
+      <div>
+        <label for="pub-spot" class="block text-xs font-semibold mb-1">具体位置与特征描述 *</label>
+        <textarea id="pub-spot" name="desc" required minlength="8" rows="3" placeholder="描述具体楼层、座位号、外观颜色等（建议隐藏1-2个细节用于核验）" class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"></textarea>
+        <div class="field-error">请填写至少 8 个字的详细位置或外观描述。</div>
+      </div>
+      <div id="verify-question-box" class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between"><span class="text-xs font-semibold text-[var(--primary)]">防冒领核验问题（推荐）</span><span class="text-xs text-[var(--muted-foreground)]">认领者需答对才可查看联系方式</span></div>
+        <input id="pub-question" name="question" type="text" placeholder="提问：例如“耳机充电盒内侧贴了什么图案的贴纸？”" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="button" onclick="document.getElementById('publish-dialog').close()" class="px-4 py-2 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-[var(--secondary)]">取消</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-90">立即发布</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="notify-dialog" closedby="any" aria-labelledby="notify-title">
+    <div class="p-5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+      <h1 id="notify-title" class="text-base font-bold">消息与匹配提醒</h1>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="markAllRead()" class="text-xs text-[var(--primary)] hover:underline">全部已读</button>
+        <form method="dialog"><button type="submit" aria-label="关闭通知" class="p-1.5 rounded-lg hover:bg-[var(--secondary)] text-[var(--muted-foreground)]">✕</button></form>
+      </div>
+    </div>
+    <div id="notify-list" class="p-4 space-y-2.5 overflow-y-auto"></div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg"></div>
+
+  <script>
+    function toggleTheme() { document.documentElement.classList.toggle('dark'); }
+
+    const CATEGORIES = ['全部', '电子数码', '校园卡/证件', '雨伞/水杯', '钥匙/饰品', '书包/文具'];
+    let items = [
+      { id: 101, type: 'found', status: 'open', title: 'AirPods Pro 2 白色耳机（带透明保护壳）', category: '电子数码', zone: '图书馆', spot: '中心图书馆 3F 东侧靠窗自习区 32 号桌', time: '25 分钟前', author: '陈思远', authorCredit: 99, desc: '下午在三楼靠窗位置捡到一副 AirPods Pro 2，电量还剩一半，透明壳里有一张小贴纸，已暂存图书馆一楼总服务台，也可直接联系我核对后归还。', verifyQuestion: '透明保护壳背面贴的贴纸是什么卡通形象？', verifyHint: '如：库洛米 / 蜡笔小新 / 卡皮巴拉', accent: 'var(--chart-1)', icon: 'headphones', matchScore: 94, comments: [{ user: '周同学', time: '12分钟前', text: '好人一生平安！帮顶一下让失主看到。' }] },
+      { id: 102, type: 'lost', status: 'open', title: '急寻！AirPods Pro 二代蓝牙耳机', category: '电子数码', zone: '图书馆', spot: '中心图书馆 3F 自习区或 2F 卫生间附近', time: '1 小时前', author: '林知夏', authorCredit: 98, urgent: true, desc: '今天下午两点半离开图书馆三楼后发现耳机不见了，里面贴了一张卡皮巴拉贴纸，如果哪位同学捡到麻烦联系我，请喝霸王茶姬！', accent: 'var(--chart-2)', icon: 'headphones', comments: [] },
+      { id: 103, type: 'found', status: 'open', title: '校园一卡通（信息学院 · 尾号 *842）', category: '校园卡/证件', zone: '梅园食堂', spot: '梅园食堂二楼麻辣香锅窗口旁餐桌', time: '2 小时前', author: '苏晚晴', authorCredit: 96, desc: '中午吃饭时在桌角看到的，卡套是淡绿色矽胶套，卡号已做隐私脱敏处理。请失主核对姓名与学号后四位来领。', verifyQuestion: '请填写一卡通上的姓氏以及学号后四位？', verifyHint: '例如：张 / 0842', accent: 'var(--chart-3)', icon: 'card', matchScore: 87, comments: [{ user: '李明', time: '1小时前', text: '好像是我们班同学的，我转发到班级群了！' }] },
+      { id: 104, type: 'lost', status: 'open', title: '黑色天堂折叠雨伞（伞柄有挂绳）', category: '雨伞/水杯', zone: '第一教学楼', spot: '第一教学楼 B204 阶梯教室后排', time: '3 小时前', author: '顾言', authorCredit: 94, desc: '上完《计算机网络》忘记拿了，伞套还在我包里，伞柄上有银色小挂件，麻烦捡到的同学联系一下～', accent: 'var(--chart-4)', icon: 'umbrella', comments: [] },
+      { id: 105, type: 'found', status: 'open', title: '银色金属U盘 64G（带蓝色编织挂绳）', category: '电子数码', zone: '第一教学楼', spot: '第一教学楼 A108 讲台多媒体电脑上', time: '4 小时前', author: '王助教', authorCredit: 100, desc: '课间拔下来帮忙保管的，里面似乎有课程设计 PPT。请失主说出 U 盘根目录里的一个文件夹名称以核实身份。', verifyQuestion: 'U 盘根目录里包含哪个课程或项目文件夹？', verifyHint: '例如：Web课设 / 操作系统实验', accent: 'var(--chart-5)', icon: 'usb', comments: [] },
+      { id: 106, type: 'found', status: 'open', title: '宿舍钥匙一串（含门禁蓝卡+小熊挂件）', category: '钥匙/饰品', zone: '体育馆', spot: '风雨体育馆羽毛球 4 号场休息凳', time: '5 小时前', author: '赵子轩', authorCredit: 95, desc: '打完球看到落在长椅上，已放在体育馆前台失物箱，认领时可直接向管理员核对钥匙数量。', verifyQuestion: '这串钥匙上共有几把金属钥匙？', verifyHint: '输入数字即可，如 3', accent: 'var(--chart-1)', icon: 'key', comments: [] },
+      { id: 107, type: 'found', status: 'resolved', title: '象印保温杯（浅奶白色 480ml）', category: '雨伞/水杯', zone: '梅园食堂', spot: '梅园食堂一楼饮水机旁', time: '昨天 19:20', author: '林知夏', authorCredit: 98, desc: '已通过平台防冒领核验，于今日上午 10:15 在食堂门口当面归还失主。', accent: 'var(--success)', icon: 'cup', comments: [{ user: '失主小陆', time: '今天 10:30', text: '超级感谢学姐！系统匹配太快了！' }] },
+      { id: 108, type: 'lost', status: 'open', title: '米白色帆布托特包（内有高数教材）', category: '书包/文具', zone: '东区宿舍', spot: '东区菜鸟驿站门口电动车车筐', time: '昨天 16:40', author: '许诺', authorCredit: 92, desc: '拿快递时顺手挂在车把上忘了拿，里面有高等数学下册和一只黑色百乐笔袋，书本扉页写有名字。', accent: 'var(--chart-3)', icon: 'bag', comments: [] }
+    ];
+    let matches = [
+      { id: 'm1', score: 94, lostId: 102, foundId: 101, reasons: ['同属「电子数码」分类', '地点高度重合：中心图书馆 3F', '时间差仅 35 分钟', '关键词命中：AirPods Pro / 贴纸'], dismissed: false },
+      { id: 'm2', score: 87, lostId: 104, foundId: 105, reasons: ['同在「第一教学楼」区域', '时间窗口相差 1 小时内', '建议核查教室监控与相邻失物'], dismissed: false },
+      { id: 'm3', score: 79, lostId: 108, foundId: 103, reasons: ['校园高频关联动线（东区宿舍 ↔ 梅园食堂）', '发布时间在 24h 窗口内'], dismissed: false }
+    ];
+    let myClaims = [{ id: 'c1', itemTitle: '校园一卡通（信息学院 · 尾号 *842）', status: '核验中', step: 2, answer: '已提交学号后四位核验，等待拾主确认', time: '刚刚' }];
+    let auditQueue = [
+      { id: 'a1', title: '招领：学生证与银行卡（含隐私脱敏）', author: '张伟', zone: '中心图书馆', reason: '系统自动检测到证件照片，需人工确认已打码', status: 'pending' },
+      { id: 'a2', title: '高额悬赏寻物：MacBook Pro 14寸', author: '周杰', zone: '第一教学楼', reason: '高价值电子设备（> ¥5000），需置顶审核', status: 'pending' }
+    ];
+    let notifications = [
+      { id: 'n1', title: '智能匹配命中 94%！', desc: '你寻找的「AirPods Pro 二代」与中心图书馆新发布的招领高度相似。', time: '10分钟前', unread: true, action: () => switchView('match') },
+      { id: 'n2', title: '收到新线索评论', desc: '失主小陆在「象印保温杯」下回复了感谢留言。', time: '2小时前', unread: true, action: () => openDetail(107) },
+      { id: 'n3', title: '信用分 +2 奖励', desc: '完成一次规范线下归还，校园信用分提升至 98 分。', time: '昨天', unread: false, action: () => switchView('center') }
+    ];
+
+    let currentView = 'plaza', currentType = 'all', currentCategory = '全部', currentMapZone = 'all', currentConsoleRole = 'student';
+
+    function getItemArtwork(icon, accent) {
+      const icons = {
+        headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+        card: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><line x1="6" x2="10" y1="15" y2="15"/>',
+        umbrella: '<path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/>',
+        usb: '<rect x="6" y="3" width="12" height="7" rx="1"/><path d="M8 10v8a4 4 0 0 0 8 0v-8"/><line x1="10" x2="10" y1="6" y2="7"/><line x1="14" x2="14" y1="6" y2="7"/>',
+        key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+        cup: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/>',
+        bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>'
+      };
+      return `<div class="h-32 rounded-xl border border-[var(--border)] flex items-center justify-center relative overflow-hidden" style="background: color-mix(in srgb, ${accent} 12%, var(--background));"><div class="w-24 h-24 rounded-full blur-2xl opacity-35 absolute -top-6 -right-6" style="background: ${accent};"></div><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="relative z-10" aria-hidden="true">${icons[icon] || icons.bag}</svg></div>`;
+    }
+
+    function getStatusBadge(item) {
+      if (item.status === 'resolved') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--success)]/15 text-[var(--success)]">已找回</span>';
+      if (item.type === 'found') return '<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--primary)]/15 text-[var(--primary)]">失物招领</span>';
+      return '<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--warning)]/15 text-[var(--warning)]">寻物启事</span>';
+    }
+
+    function switchView(view) {
+      currentView = view;
+      ['plaza', 'map', 'match', 'center'].forEach(v => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view));
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.classList.toggle('bg-[var(--card)]', active);
+        btn.classList.toggle('text-[var(--foreground)]', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+      if (view === 'map') renderMap();
+      if (view === 'match') renderMatches();
+      if (view === 'center') renderCenter();
+    }
+
+    function setTypeFilter(type) {
+      currentType = type;
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        const active = btn.dataset.type === type;
+        btn.classList.toggle('bg-[var(--primary)]', active);
+        btn.classList.toggle('text-[var(--primary-foreground)]', active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+      renderPlaza();
+    }
+
+    function setCategoryFilter(cat) { currentCategory = cat; renderCategoryPills(); renderPlaza(); }
+    function renderCategoryPills() {
+      document.getElementById('category-pills').innerHTML = CATEGORIES.map(cat => `<button type="button" onclick="setCategoryFilter('${cat}')" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${cat === currentCategory ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)]' : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'}">${cat}</button>`).join('');
+    }
+
+    function renderPlaza() {
+      const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+      const filtered = items.filter(it => {
+        if (currentType === 'found' && (it.type !== 'found' || it.status === 'resolved')) return false;
+        if (currentType === 'lost' && (it.type !== 'lost' || it.status === 'resolved')) return false;
+        if (currentType === 'resolved' && it.status !== 'resolved') return false;
+        if (currentCategory !== '全部' && it.category !== currentCategory) return false;
+        if (q && !(it.title + it.spot + it.desc + it.zone + it.category).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const grid = document.getElementById('plaza-grid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center space-y-2"><div class="text-sm font-semibold">没有找到符合条件的失物招领</div><div class="text-xs text-[var(--muted-foreground)]">试试更换关键词，或点击右上角发布一条寻物启事</div></div>';
+        return;
+      }
+      grid.innerHTML = filtered.map(it => `
+        <article onclick="openDetail(${it.id})" class="card-hover cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-3">
+            <div class="relative">
+              ${getItemArtwork(it.icon, it.accent)}
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">${getStatusBadge(it)}${it.urgent ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--error)] text-white">急寻</span>' : ''}</div>
+              ${it.matchScore ? `<div class="absolute bottom-2.5 right-2.5 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--card)]/90 border border-[var(--border)] text-[var(--primary)]">匹配度 ${it.matchScore}%</div>` : ''}
+            </div>
+            <div class="space-y-1"><h3 class="font-bold text-sm leading-snug line-clamp-1">${it.title}</h3><p class="text-xs text-[var(--muted-foreground)] line-clamp-2 leading-relaxed">${it.desc}</p></div>
+          </div>
+          <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span class="truncate max-w-[68%]">📍 ${it.zone}</span><span class="shrink-0">${it.time}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function selectMapZone(zone) {
+      currentMapZone = zone;
+      document.querySelectorAll('.building-node rect').forEach(r => { r.setAttribute('stroke', 'var(--border)'); r.setAttribute('stroke-width', '2'); });
+      if (zone !== 'all') {
+        const activeRect = document.querySelector(`.building-node[data-zone="${zone}"] rect`);
+        if (activeRect) { activeRect.setAttribute('stroke', 'var(--primary)'); activeRect.setAttribute('stroke-width', '3'); }
+      }
+      renderMap();
+    }
+
+    function renderMap() {
+      ['图书馆', '第一教学楼', '梅园食堂', '体育馆', '东区宿舍'].forEach(z => {
+        const el = document.getElementById(`map-count-${z}`);
+        if (el) el.textContent = items.filter(it => it.zone === z && it.status !== 'resolved').length;
+      });
+      const filtered = items.filter(it => currentMapZone === 'all' ? true : it.zone === currentMapZone);
+      document.getElementById('map-zone-title').textContent = currentMapZone === 'all' ? '全校区域动态' : `${currentMapZone} · 区域失物`;
+      document.getElementById('map-zone-sub').textContent = currentMapZone === 'all' ? '点击左侧任意建筑聚焦查看' : `当前已筛选出 ${currentMapZone} 周边记录`;
+      document.getElementById('map-zone-count').textContent = `${filtered.length} 条`;
+      document.getElementById('map-zone-list').innerHTML = filtered.map(it => `<div onclick="openDetail(${it.id})" class="cursor-pointer p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition-colors space-y-1.5"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5">${getStatusBadge(it)}<span class="text-xs text-[var(--muted-foreground)]">${it.category}</span></div><span class="text-xs text-[var(--muted-foreground)]">${it.time}</span></div><div class="font-semibold text-sm">${it.title}</div><div class="text-xs text-[var(--muted-foreground)]">${it.spot}</div></div>`).join('');
+    }
+
+    function renderMatches() {
+      const activeMatches = matches.filter(m => !m.dismissed);
+      const badge = document.getElementById('nav-match-badge');
+      if (badge) badge.textContent = activeMatches.length;
+      const list = document.getElementById('match-list');
+      if (!activeMatches.length) { list.innerHTML = '<div class="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center text-sm text-[var(--muted-foreground)]">当前暂无待处理的智能匹配线索</div>'; return; }
+      list.innerHTML = activeMatches.map(m => {
+        const lost = items.find(i => i.id === m.lostId), found = items.find(i => i.id === m.foundId);
+        if (!lost || !found) return '';
+        return `<div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold tabular-nums">综合匹配度 ${m.score}%</span><span class="text-xs text-[var(--muted-foreground)]">系统自动撮合推荐</span></div><div class="flex items-center gap-2"><button type="button" onclick="dismissMatch('${m.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs hover:bg-[var(--secondary)]">忽略此匹配</button><button type="button" onclick="openDetail(${found.id})" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">去核验认领 →</button></div></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3"><div onclick="openDetail(${lost.id})" class="cursor-pointer p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--warning)] space-y-1"><div class="flex items-center justify-between text-xs"><span class="font-semibold text-[var(--warning)]">寻物启事</span><span class="text-[var(--muted-foreground)]">${lost.time}</span></div><div class="font-bold text-sm">${lost.title}</div><div class="text-xs text-[var(--muted-foreground)]">${lost.spot}</div></div><div onclick="openDetail(${found.id})" class="cursor-pointer p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] space-y-1"><div class="flex items-center justify-between text-xs"><span class="font-semibold text-[var(--primary)]">失物招领</span><span class="text-[var(--muted-foreground)]">${found.time}</span></div><div class="font-bold text-sm">${found.title}</div><div class="text-xs text-[var(--muted-foreground)]">${found.spot}</div></div></div><div class="flex flex-wrap gap-1.5">${m.reasons.map(r => `<span class="text-xs px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">✓ ${r}</span>`).join('')}</div></div>`;
+      }).join('');
+    }
+    function dismissMatch(id) { const m = matches.find(x => x.id === id); if (m) m.dismissed = true; renderMatches(); showToast('已忽略该匹配建议'); }
+
+    function openDetail(id) {
+      const it = items.find(x => x.id === id); if (!it) return;
+      document.getElementById('detail-badges').innerHTML = `${getStatusBadge(it)}<span class="text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)]">${it.category}</span><span class="text-xs text-[var(--muted-foreground)]">${it.time}</span>`;
+      document.getElementById('detail-title').textContent = it.title;
+      const claimSection = (it.type === 'found' && it.status !== 'resolved') ? `<div class="rounded-xl border border-[var(--primary)]/35 bg-[var(--primary)]/5 p-4 space-y-3"><div class="flex items-center justify-between"><div class="font-bold text-sm text-[var(--primary)]">防冒领特征核验</div><span class="text-xs text-[var(--muted-foreground)]">答对后解锁拾主联系方式</span></div><div class="text-xs font-medium">拾主提问：${it.verifyQuestion || '请描述物品的一处独特外观细节'}</div><form onsubmit="submitClaim(event, ${it.id})" class="flex flex-col sm:flex-row gap-2"><input id="claim-answer-input" type="text" required minlength="2" placeholder="${it.verifyHint || '输入你的核验答案...'}" class="flex-1 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs" /><button type="submit" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0">提交认领申请</button></form></div>` : (it.type === 'lost' && it.status !== 'resolved') ? `<div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><div class="font-semibold text-sm">你捡到或见过这件物品吗？</div><div class="text-xs text-[var(--muted-foreground)]">联系失主确认归还后可获得 +2 校园信用分</div></div><button type="button" onclick="showToast('已向失主发送「我有线索」站内信通知')" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0">我有线索 / 联系失主</button></div>` : `<div class="rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/10 p-3.5 text-xs text-[var(--success)] font-medium">✓ 该物品已完成核验并成功物归原主，感谢校园热心同学！</div>`;
+
+      document.getElementById('detail-body').innerHTML = `${getItemArtwork(it.icon, it.accent)}<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"><div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">具体位置</div><div class="font-semibold mt-0.5">${it.spot}</div></div><div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">发布人</div><div class="font-semibold mt-0.5">${it.author} · 信用分 ${it.authorCredit}</div></div></div><div class="space-y-1.5"><div class="text-xs font-semibold text-[var(--muted-foreground)]">详细描述</div><p class="text-sm leading-relaxed">${it.desc}</p></div>${claimSection}<div class="space-y-3 pt-2 border-t border-[var(--border)]"><div class="text-xs font-semibold">线索留言 (${it.comments.length})</div><div class="space-y-2">${it.comments.length ? it.comments.map(c => `<div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-1"><div class="flex justify-between"><span class="font-semibold">${c.user}</span><span class="text-[var(--muted-foreground)]">${c.time}</span></div><div class="text-[var(--muted-foreground)]">${c.text}</div></div>`).join('') : '<div class="text-xs text-[var(--muted-foreground)]">暂无线索留言，快来留下第一条线索吧～</div>'}</div><form onsubmit="submitComment(event, ${it.id})" class="flex gap-2"><input id="comment-input" type="text" required placeholder="提供线索或帮顶一下..." class="flex-1 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs" /><button type="submit" class="px-3.5 py-2 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">发送</button></form></div>`;
+      document.getElementById('detail-dialog').showModal();
+    }
+
+    function submitClaim(e, itemId) {
+      e.preventDefault();
+      const answer = document.getElementById('claim-answer-input').value.trim();
+      const it = items.find(x => x.id === itemId); if (!it || !answer) return;
+      myClaims.unshift({ id: 'c' + Date.now(), itemTitle: it.title, status: '待拾主核验', step: 2, answer: `我的回答：「${answer}」`, time: '刚刚' });
+      document.getElementById('detail-dialog').close();
+      showToast('认领申请已提交！可在「个人 / 管理台」查看核验进度');
+      if (currentView === 'center') renderCenter();
+    }
+
+    function submitComment(e, itemId) {
+      e.preventDefault();
+      const text = document.getElementById('comment-input').value.trim();
+      const it = items.find(x => x.id === itemId); if (!it || !text) return;
+      it.comments.push({ user: '林知夏（我）', time: '刚刚', text });
+      openDetail(itemId);
+      showToast('线索评论已发布');
+    }
+
+    function openPublishDialog() { document.getElementById('publish-form').reset(); toggleVerifyFields(); document.getElementById('publish-dialog').showModal(); }
+    function toggleVerifyFields() { document.getElementById('verify-question-box').classList.toggle('hidden', document.querySelector('input[name="postType"]:checked')?.value !== 'found'); }
+    function handlePublishSubmit(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target), type = fd.get('postType'), cat = fd.get('category');
+      const iconMap = { '电子数码': 'headphones', '校园卡/证件': 'card', '雨伞/水杯': 'umbrella', '钥匙/饰品': 'key', '书包/文具': 'bag' };
+      items.unshift({ id: Date.now(), type, status: 'open', title: fd.get('title').toString().trim(), category: cat, zone: fd.get('zone'), spot: fd.get('zone') + ' · ' + fd.get('desc').toString().slice(0, 18), time: '刚刚', author: '林知夏', authorCredit: 98, desc: fd.get('desc').toString().trim(), verifyQuestion: fd.get('question')?.toString().trim() || '请描述物品的一处特征细节', accent: type === 'found' ? 'var(--chart-1)' : 'var(--chart-2)', icon: iconMap[cat] || 'bag', comments: [] });
+      document.getElementById('publish-dialog').close();
+      setTypeFilter('all'); switchView('plaza');
+      showToast('发布成功！已同步到失物广场与校园地图');
+    }
+
+    function setConsoleRole(role) {
+      currentConsoleRole = role;
+      document.getElementById('panel-student').classList.toggle('hidden', role !== 'student');
+      document.getElementById('panel-admin').classList.toggle('hidden', role !== 'admin');
+      document.getElementById('role-student-btn').className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${role === 'student' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+      document.getElementById('role-admin-btn').className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${role === 'admin' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+      renderCenter();
+    }
+
+    function renderCenter() {
+      document.getElementById('my-posts-list').innerHTML = items.filter(i => i.author === '林知夏').map(it => `<div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="space-y-1 cursor-pointer" onclick="openDetail(${it.id})"><div class="flex items-center gap-1.5">${getStatusBadge(it)}<span class="text-xs text-[var(--muted-foreground)]">${it.zone} · ${it.time}</span></div><div class="font-semibold text-sm">${it.title}</div></div><div class="flex items-center gap-2 shrink-0">${it.status !== 'resolved' ? `<button type="button" onclick="markResolved(${it.id})" class="px-3 py-1.5 rounded-lg bg-[var(--success)]/15 text-[var(--success)] text-xs font-semibold">标记已找回</button>` : '<span class="text-xs text-[var(--muted-foreground)]">已结单</span>'}</div></div>`).join('');
+      document.getElementById('my-claims-list').innerHTML = myClaims.map(c => `<div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-semibold text-[var(--primary)]">${c.status}</span><span class="text-xs text-[var(--muted-foreground)]">${c.time}</span></div><div class="font-semibold text-sm">${c.itemTitle}</div><div class="text-xs text-[var(--muted-foreground)]">${c.answer}</div><div class="flex items-center gap-1 pt-1"><div class="h-1.5 flex-1 rounded-full bg-[var(--primary)]"></div><div class="h-1.5 flex-1 rounded-full bg-[var(--primary)]"></div><div class="h-1.5 flex-1 rounded-full bg-[var(--border)]"></div></div></div>`).join('');
+      const pending = auditQueue.filter(a => a.status === 'pending');
+      document.getElementById('admin-pending-count').textContent = pending.length;
+      document.getElementById('admin-audit-list').innerHTML = pending.length ? pending.map(a => `<div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="space-y-1"><div class="font-semibold text-sm">${a.title}</div><div class="text-xs text-[var(--muted-foreground)]">${a.author} · ${a.zone} · ${a.reason}</div></div><div class="flex items-center gap-2 shrink-0"><button type="button" onclick="handleAudit('${a.id}', 'rejected')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs hover:bg-[var(--error)]/10 hover:text-[var(--error)]">驳回</button><button type="button" onclick="handleAudit('${a.id}', 'approved')" class="px-3 py-1.5 rounded-lg bg-[var(--success)] text-white text-xs font-semibold">通过上架</button></div></div>`).join('') : '<div class="text-xs text-[var(--muted-foreground)] py-6 text-center">✓ 当前所有待审内容已处理完毕</div>';
+    }
+
+    function markResolved(id) { const it = items.find(x => x.id === id); if (it) it.status = 'resolved'; renderCenter(); renderPlaza(); showToast('已标记为「已找回」，恭喜物归原主！'); }
+    function handleAudit(id, decision) { const item = auditQueue.find(a => a.id === id); if (item) item.status = decision; renderCenter(); showToast(decision === 'approved' ? '已审核通过并发布上线' : '已驳回并通知发布者修改'); }
+
+    function openNotifyDialog() {
+      document.getElementById('notify-list').innerHTML = notifications.map((n, idx) => `<button type="button" onclick="clickNotify(${idx})" class="w-full text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] space-y-1"><div class="flex items-center justify-between"><span class="font-semibold text-xs flex items-center gap-1.5">${n.unread ? '<span class="w-2 h-2 rounded-full bg-[var(--error)]"></span>' : ''}${n.title}</span><span class="text-xs text-[var(--muted-foreground)]">${n.time}</span></div><div class="text-xs text-[var(--muted-foreground)]">${n.desc}</div></button>`).join('');
+      document.getElementById('notify-dialog').showModal();
+    }
+    function clickNotify(idx) { notifications[idx].unread = false; updateUnreadDot(); document.getElementById('notify-dialog').close(); notifications[idx].action(); }
+    function markAllRead() { notifications.forEach(n => n.unread = false); updateUnreadDot(); openNotifyDialog(); showToast('已全部标记为已读'); }
+    function updateUnreadDot() { document.getElementById('unread-dot').classList.toggle('hidden', !notifications.some(n => n.unread)); }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 2600);
+    }
+
+    document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { d.returnValue = ''; }));
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, d) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+      for (const d of document.querySelectorAll('dialog[closedby="any"]')) {
+        let p = false;
+        d.addEventListener('pointerdown', e => { p = outside(e, d); });
+        d.addEventListener('pointerup', e => { if (p && outside(e, d)) d.close(); });
+      }
+    }
+
+    renderCategoryPills(); setTypeFilter('all'); setConsoleRole('student'); switchView('plaza'); updateUnreadDot();
+  </script>
+</body>
+</html>
